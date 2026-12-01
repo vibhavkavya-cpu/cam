@@ -31,6 +31,11 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
 
+      - name: Compile Core Image Metal Shaders
+        run: |
+          xcrun -sdk iphoneos metal -c -fcikernel Sources/VintageShaders.metal -o build/VintageShaders.air
+          xcrun -sdk iphoneos metallib build/VintageShaders.air -o build/Build/Products/Release-iphoneos/RetroCam5c.app/default.metallib
+
       - name: Package into .ipa
         run: |
           mkdir -p Payload
