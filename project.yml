@@ -1,0 +1,23 @@
+name: RetroCam5c
+options:
+  bundleIdPrefix: com.retrocam
+targets:
+  RetroCam5c:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - Sources
+    info:
+      path: Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSCameraUsageDescription: "Required to capture photos and video with manual sensor controls."
+        NSMicrophoneUsageDescription: "Required to record audio during video capture."
+        NSPhotoLibraryAddUsageDescription: "Required to save captured JPEG, HEIF, DNG RAW, and MOV files to your Photo Library."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.retrocam.iphone5c
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGNING_ALLOWED: "NO"
