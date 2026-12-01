@@ -5,6 +5,7 @@ using namespace metal;
 extern "C" {
     namespace coreimage {
         
+        // 1. Focus Peaking Kernel (Sobel Edge Detection -> iOS Yellow/Green Highlight)
         float4 focusPeaking(sampler src, float threshold, float4 highlightColor) {
             float2 dc = src.coord();
             float2 dx = float2(1.5, 0.0);
@@ -30,6 +31,7 @@ extern "C" {
             return base;
         }
         
+        // 2. Highlight Clipping ("Zebra" Stripes) Overlay
         float4 highlightZebra(sampler src, float time) {
             float2 dc = src.coord();
             float4 color = src.sample(src.transform(dc));
@@ -44,14 +46,16 @@ extern "C" {
             return color;
         }
         
-        float4 vintageSensorGrainAndRolloff(sample_t s, float grainAmount, float seed, float softRolloff) {
+        // 3. Vintage Sensor Response: Soft Highlight Roll-off + Organic Luminance Grain
+        float4 vintageSensorGrainAndRolloff(sampler src, float grainAmount, float seed, float softRolloff) {
+            float2 uv = src.coord();
+            float4 s = src.sample(src.transform(uv));
             float3 col = s.rgb;
             
             if (softRolloff > 0.0) {
                 col = col / (1.0 + col * softRolloff) * (1.0 + softRolloff);
             }
             
-            float2 uv = s.coord();
             float n = fract(sin(dot(uv + seed, float2(12.9898, 78.233))) * 43758.5453);
             float n2 = fract(sin(dot(uv * 1.37 - seed, float2(39.346, 11.135))) * 24634.6345);
             float gaussianGrain = (n + n2 - 1.0) * grainAmount;
