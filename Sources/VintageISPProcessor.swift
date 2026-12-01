@@ -12,7 +12,7 @@ final class VintageISPProcessor {
     
     private var peakingKernel: CIKernel?
     private var zebraKernel: CIKernel?
-    private var sensorKernel: CIColorKernel?
+    private var sensorKernel: CIKernel?
     
     private init() {
         self.device = MTLCreateSystemDefaultDevice()
@@ -34,7 +34,7 @@ final class VintageISPProcessor {
         }
         peakingKernel = try? CIKernel(functionName: "focusPeaking", fromMetalLibraryData: data)
         zebraKernel = try? CIKernel(functionName: "highlightZebra", fromMetalLibraryData: data)
-        sensorKernel = try? CIColorKernel(functionName: "vintageSensorGrainAndRolloff", fromMetalLibraryData: data)
+        sensorKernel = try? CIKernel(functionName: "vintageSensorGrainAndRolloff", fromMetalLibraryData: data)
     }
     
     func process(
@@ -112,7 +112,7 @@ final class VintageISPProcessor {
         
         if let kernel = sensorKernel {
             let seed = Float.random(in: 0...100)
-            if let grained = kernel.apply(extent: current.extent, arguments: [current, 0.024, seed, 0.12]) {
+            if let grained = kernel.apply(extent: current.extent, roiCallback: { _, rect in rect }, arguments: [current, 0.024, seed, 0.12]) {
                 current = grained
             }
         }
@@ -128,81 +128,4 @@ final class VintageISPProcessor {
         return current
     }
     
-    private func applyIPhone6sProfile(to image: CIImage, isLivePreview: Bool) -> CIImage {
-        var current = image
-        
-        let tempTint = CIFilter.temperatureAndTint()
-        tempTint.inputImage = current
-        tempTint.neutral = CIVector(x: 6500, y: 0)
-        tempTint.targetNeutral = CIVector(x: 6380, y: 3)
-        current = tempTint.outputImage ?? current
-        
-        let toneCurve = CIFilter.toneCurve()
-        toneCurve.inputImage = current
-        toneCurve.point0 = CGPoint(x: 0.0, y: 0.012)
-        toneCurve.point1 = CGPoint(x: 0.25, y: 0.245)
-        toneCurve.point2 = CGPoint(x: 0.50, y: 0.51)
-        toneCurve.point3 = CGPoint(x: 0.78, y: 0.81)
-        toneCurve.point4 = CGPoint(x: 1.0, y: 1.0)
-        current = toneCurve.outputImage ?? current
-        
-        if let kernel = sensorKernel {
-            let seed = Float.random(in: 0...100)
-            if let grained = kernel.apply(extent: current.extent, arguments: [current, 0.014, seed, 0.05]) {
-                current = grained
-            }
-        }
-        
-        if !isLivePreview {
-            let sharpen = CIFilter.unsharpMask()
-            sharpen.inputImage = current
-            sharpen.radius = 0.65
-            sharpen.intensity = 0.32
-            current = sharpen.outputImage ?? current
-        }
-        
-        return current
-    }
-    
-    func computeHistogram(from image: CIImage) -> HistogramData {
-        let extent = CGRect(x: 0, y: 0, width: 64, height: 64)
-        let scaleX = 64.0 / max(image.extent.width, 1)
-        let scaleY = 64.0 / max(image.extent.height, 1)
-        let thumb = image.transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
-        
-        var bitmap = [UInt8](repeating: 0, count: 64 * 64 * 4)
-        ciContext.render(
-            thumb,
-            toBitmap: &bitmap,
-            rowBytes: 64 * 4,
-            bounds: extent,
-            format: .RGBA8,
-            colorSpace: CGColorSpaceCreateDeviceRGB()
-        )
-        
-        var rBins = [Float](repeating: 0, count: 64)
-        var gBins = [Float](repeating: 0, count: 64)
-        var bBins = [Float](repeating: 0, count: 64)
-        var lBins = [Float](repeating: 0, count: 64)
-        
-        for i in stride(from: 0, to: bitmap.count, by: 4) {
-            let r = Int(bitmap[i]) >> 2
-            let g = Int(bitmap[i + 1]) >> 2
-            let b = Int(bitmap[i + 2]) >> 2
-            let luma = Int(0.299 * Float(bitmap[i]) + 0.587 * Float(bitmap[i + 1]) + 0.114 * Float(bitmap[i + 2])) >> 2
-            
-            rBins[min(r, 63)] += 1
-            gBins[min(g, 63)] += 1
-            bBins[min(b, 63)] += 1
-            lBins[min(luma, 63)] += 1
-        }
-        
-        let maxVal = max(lBins.max() ?? 1, 1)
-        return HistogramData(
-            red: rBins.map { min($0 / maxVal, 1.0) },
-            green: gBins.map { min($0 / maxVal, 1.0) },
-            blue: bBins.map { min($0 / maxVal, 1.0) },
-            luminance: lBins.map { min($0 / maxVal, 1.0) }
-        )
-    }
-}
+    private func applyIPhone6sProfile(to image: CIImage
